@@ -1,5 +1,13 @@
 # Release Notes
 
+## v1.7.1 (2026-12-09)
+
+### Models and capabilities
+- Add Google Nano Banana image models `gemini-nano-banana-3` and `gemini-2.5-flash-image` to the Google image provider.
+- Re-verify the OpenAI image model list against developers.openai.com: `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-flare`, `gpt-image-1.5`, `gpt-image-1-mini`, and `gpt-image-2`.
+- OpenAI marks `gpt-image-2`, `gpt-image-1.5`, and `gpt-image-1-mini` as deprecated, with shutdown on Dec 1, 2026 and Feb 10, 2027.
+### Validation
+- 83 tests pass, along with the production build.
 ## v1.7.0 (2026-11-21)
 
 ### Music generation

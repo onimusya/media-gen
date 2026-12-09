@@ -43,3 +43,6 @@ npm-debug.log*
 
 # Optional npm cache
 .npm/
+
+# Agent task reports
+.agents/
