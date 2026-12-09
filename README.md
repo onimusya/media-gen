@@ -311,7 +311,7 @@ Documentation: [Images](https://developers.openai.com/api/docs/guides/image-gene
 
 | Operation | Model IDs |
 | --- | --- |
-| Image generation / Image editing | `gemini-nano-banana-2.1`, `gemini-3.1-flash-image`, `gemini-3.1-flash-lite-image`, `gemini-3-pro-image` |
+| Image generation / Image editing | `gemini-nano-banana-2.1` (default), `gemini-nano-banana-3`, `gemini-3.1-flash-lite-image`, `gemini-3-pro-image`, `gemini-3.1-flash-image` (deprecated), `gemini-2.5-flash-image` (legacy) |
 | Text-to-video / Image-to-video | `gemini-omni-1.2-flash` |
 | Music generation | `lyria-3.5` |
 | Text-to-speech | `gemini-3.8-flash-tts`, `gemini-3.1-flash-tts-preview`, `gemini-2.5-flash-preview-tts`, `gemini-2.5-pro-preview-tts` |

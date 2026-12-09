@@ -26,6 +26,31 @@ import { writeBuffer, ensureParentDir } from '../../utils/fs.js';
 import { getMimeType } from '../../utils/mime.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 
+const DEFAULT_IMAGE_MODEL = 'gemini-nano-banana-2.1';
+// Models that accept the 1:4, 4:1, 1:8 and 8:1 aspect ratios.
+const EXTENDED_RATIO_MODELS = ['gemini-nano-banana-3', 'gemini-nano-banana-2.1', 'gemini-3.1-flash-image'];
+// Google deprecated these image models; they still work, so warn instead of rejecting.
+const DEPRECATED_IMAGE_MODELS: Record<string, string> = {
+  'gemini-3.1-flash-image': 'gemini-nano-banana-2.1',
+  'gemini-2.5-flash-image-preview': 'gemini-2.5-flash-image',
+};
+
+/** Builds the Interactions `response_format` for Nano Banana image requests. */
+export function buildImageResponseFormat(model: string, size?: string): Record<string, unknown> {
+  if (!size) return { type: 'image' };
+  const [w, h] = size.split('x').map(Number);
+  const maxSide = Math.max(w, h);
+  const ratios = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'];
+  if (EXTENDED_RATIO_MODELS.includes(model)) ratios.push('1:4', '4:1', '1:8', '8:1');
+  const distance = (ratio: string) => { const [a, b] = ratio.split(':').map(Number); return Math.abs(a / b - w / h); };
+  const aspect_ratio = ratios.reduce((best, ratio) => distance(ratio) < distance(best) ? ratio : best);
+  // gemini-2.5-flash-image only produces ~1K output and has no image_size option.
+  if (model.startsWith('gemini-2.5-flash-image')) return { type: 'image', aspect_ratio };
+  const image_size = maxSide > 4096 && model === 'gemini-nano-banana-3' ? '8K'
+    : maxSide > 2048 ? '4K' : maxSide > 1024 ? '2K' : '1K';
+  return { type: 'image', aspect_ratio, image_size };
+}
+
 interface InteractionResponse {
   steps?: Array<{ type: string; content?: Array<{ type: string; data?: string; mime_type?: string }> }>;
 }
@@ -80,9 +105,9 @@ export class GoogleProvider implements FullProvider {
   }
 
   async generateImage(input: ImageGenerationInput): Promise<MediaResult> {
-    const model = input.model || 'gemini-nano-banana-2.1';
+    const model = input.model || DEFAULT_IMAGE_MODEL;
     if (!model.startsWith('gemini-')) {
-      throw new MediaGenError('INVALID_INPUT', 'Imagen is shut down in the Gemini API. Use gemini-nano-banana-2.1.', { provider: 'google' });
+      throw new MediaGenError('INVALID_INPUT', 'Imagen is shut down in the Gemini API. Use ' + DEFAULT_IMAGE_MODEL + '.', { provider: 'google' });
     }
     return this.generateInteractionImage(input, model);
   }
@@ -140,7 +165,8 @@ export class GoogleProvider implements FullProvider {
 
   private async generateInteractionImage(input: ImageGenerationInput | ImageEditInput, model: string): Promise<MediaResult> {
     const startTime = Date.now();
-    const maxSide = input.size ? Math.max(...input.size.split('x').map(Number)) : 1024;
+    const replacement = DEPRECATED_IMAGE_MODELS[model];
+    if (replacement) getLogger().warn({ model, replacement }, 'Google has deprecated this image model; consider migrating');
     const content: Record<string, unknown>[] = [{ type: 'text', text: input.prompt }];
     if ('image' in input) {
       if (input.mask) throw new MediaGenError('INVALID_INPUT', 'Google image editing does not support masks', { provider: 'google' });
@@ -149,16 +175,13 @@ export class GoogleProvider implements FullProvider {
     const data = await this.interaction({
       model,
       input: [{ type: 'user_input', content }],
-      response_format: {
-        type: 'image',
-        ...(input.size && { aspect_ratio: this.sizeToAspectRatio(input.size), image_size: maxSide > 2048 ? '4K' : maxSide > 1024 ? '2K' : '1K' }),
-      },
+      response_format: buildImageResponseFormat(model, input.size),
     });
     return this.saveInteraction(data, 'image', input.outputFile, startTime);
   }
 
   async editImage(input: ImageEditInput): Promise<MediaResult> {
-    const model = input.model || 'gemini-nano-banana-2.1';
+    const model = input.model || DEFAULT_IMAGE_MODEL;
     if (!model.startsWith('gemini-')) throw new MediaGenError('INVALID_INPUT', 'Use a Gemini image model for editing', { provider: 'google' });
     return this.generateInteractionImage(input, model);
   }
@@ -396,12 +419,5 @@ export class GoogleProvider implements FullProvider {
     pcmData.copy(buffer, 44);
 
     return buffer;
-  }
-
-  private sizeToAspectRatio(size: string): string {
-    const [w, h] = size.split('x').map(Number);
-    const ratios = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'];
-    const distance = (ratio: string) => { const [a, b] = ratio.split(':').map(Number); return Math.abs(a / b - w / h); };
-    return ratios.reduce((best, ratio) => distance(ratio) < distance(best) ? ratio : best);
   }
 }

@@ -67,10 +67,12 @@
   "google": {
     "models": [
       "gemini-3.8-flash-tts",
+      "gemini-nano-banana-3",
       "gemini-nano-banana-2.1",
       "gemini-3.1-flash-image",
       "gemini-3.1-flash-lite-image",
       "gemini-3-pro-image",
+      "gemini-2.5-flash-image",
       "gemini-3.1-flash-tts-preview",
       "gemini-2.5-flash-preview-tts",
       "gemini-2.5-pro-preview-tts",
@@ -111,10 +113,12 @@
     ],
     "capabilities": {
       "image-generate": [
+        "gemini-nano-banana-3",
         "gemini-nano-banana-2.1",
         "gemini-3.1-flash-image",
         "gemini-3.1-flash-lite-image",
-        "gemini-3-pro-image"
+        "gemini-3-pro-image",
+        "gemini-2.5-flash-image"
       ],
       "video-generate": [
         "gemini-omni-1.2-flash"
@@ -129,10 +133,12 @@
         "gemini-2.5-pro-preview-tts"
       ],
       "image-edit": [
+        "gemini-nano-banana-3",
         "gemini-nano-banana-2.1",
         "gemini-3.1-flash-image",
         "gemini-3.1-flash-lite-image",
-        "gemini-3-pro-image"
+        "gemini-3-pro-image",
+        "gemini-2.5-flash-image"
       ],
       "video-image-to-video": [
         "gemini-omni-1.2-flash"

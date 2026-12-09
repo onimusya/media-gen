@@ -25,6 +25,7 @@ resolved provider/model in results and metadata.
 ## Model additions
 
 - OpenAI: `gpt-image-2.5-sunburst`, `gpt-image-2.5-flare`, `gpt-image-1.5`, `gpt-image-1-mini`.
+- Google (added after Nano Banana 3 GA, verified against ai.google.dev model pages and changelog): `gemini-nano-banana-3` (GA, paid tier, 1K/2K/4K/8K) and `gemini-2.5-flash-image` (legacy Nano Banana). `gemini-3.1-flash-image` is deprecated by Google with no shutdown date and is kept with a runtime warning; `gemini-2.5-flash-image-preview` is deprecated and still accepted with a warning.
 - Google: `gemini-nano-banana-2.1`, `gemini-3.1-flash-image`, `gemini-3.1-flash-lite-image`, `gemini-3-pro-image`, `gemini-omni-1.1-flash`, `gemini-3.8-flash-tts`.
 - ElevenLabs: `eleven_v4`, `eleven_v4_turbo`, `eleven_flash_v2_5`, `eleven_flash_v2`. See [models](https://elevenlabs.io/docs/overview/models/).
 - Luma: `ray-3.2` through the Agents API.

@@ -74,6 +74,8 @@ node ./skills/media-generation/scripts/media-gen.mjs image generate \\
   --json
 \`\`\`
 
+Google Nano Banana models (\`--provider google\`): \`gemini-nano-banana-3\` (up to 8K, aspect ratios down to 1:8 and 8:1), \`gemini-nano-banana-2.1\` (default), \`gemini-3.1-flash-lite-image\`, \`gemini-3-pro-image\`, \`gemini-2.5-flash-image\` (legacy, about 1K). \`gemini-3.1-flash-image\` is deprecated and still works. \`--size\` maps to the nearest supported aspect ratio and a 1K/2K/4K/8K tier. Editing takes one reference image and no mask.
+
 ### Music generation
 
 \`\`\`bash

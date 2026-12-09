@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { GoogleProvider } from '../src/providers/google/index.js';
+import { GoogleProvider, buildImageResponseFormat } from '../src/providers/google/index.js';
 import { StabilityProvider } from '../src/providers/stability/index.js';
 import { MinimaxProvider } from '../src/providers/minimax/index.js';
 import { RunwayProvider } from '../src/providers/runway/index.js';
@@ -46,6 +46,37 @@ describe('Current media REST contracts', () => {
     expect(readFileSync(output()).toString()).toBe('image');
   });
 
+  it('sends Nano Banana 3 sizes up to 8K and the extended aspect ratios', async () => {
+    fetchMock.mockImplementation(async () => json(interaction('image', Buffer.from('image'), 'image/png')));
+    const google = new GoogleProvider();
+    await google.generateImage({ model: 'gemini-nano-banana-3', prompt: 'cat', size: '8192x2048', outputFile: output() });
+    expect(request().model).toBe('gemini-nano-banana-3');
+    expect(request().response_format).toEqual({ type: 'image', aspect_ratio: '4:1', image_size: '8K' });
+    fetchMock.mockClear();
+    await google.generateImage({ model: 'gemini-nano-banana-2.1', prompt: 'cat', size: '8192x8192', outputFile: output() });
+    expect(request().response_format).toEqual({ type: 'image', aspect_ratio: '1:1', image_size: '4K' });
+  });
+  it('omits unsupported Nano Banana ratios and sizes from requests', () => {
+    expect(buildImageResponseFormat('gemini-3-pro-image', '2048x512')).toEqual({ type: 'image', aspect_ratio: '21:9', image_size: '2K' });
+    expect(buildImageResponseFormat('gemini-2.5-flash-image', '1920x1080')).toEqual({ type: 'image', aspect_ratio: '16:9' });
+    expect(buildImageResponseFormat('gemini-nano-banana-3')).toEqual({ type: 'image' });
+  });
+  it('edits with gemini-nano-banana-3 and gemini-2.5-flash-image through Interactions', async () => {
+    const image = join(dir, 'input.png'); writeFileSync(image, 'reference');
+    fetchMock.mockImplementation(async () => json(interaction('image', Buffer.from('edited'), 'image/png')));
+    for (const model of ['gemini-nano-banana-3', 'gemini-2.5-flash-image']) {
+      fetchMock.mockClear();
+      await new GoogleProvider().editImage({ model, prompt: 'blue', image, size: '1024x1024', outputFile: output() });
+      expect(fetchMock.mock.calls[0][0]).toMatch(/\/interactions$/);
+      expect(request().model).toBe(model);
+      expect(request().input[0].content[1]).toMatchObject({ type: 'image', mime_type: 'image/png' });
+    }
+  });
+  it('registers the new Nano Banana models for Google image generation and editing', () => {
+    for (const capability of ['image-generate', 'image-edit'] as const) {
+      expect(catalog.google.capabilities[capability]).toEqual(expect.arrayContaining(['gemini-nano-banana-3', 'gemini-2.5-flash-image']));
+    }
+  });
   it('generates Lyria 3.5 music and reads the final MP3 block from Interactions', async () => {
     const outputFile = join(dir, 'lyria.mp3');
     fetchMock.mockResolvedValue(json({ steps: [
