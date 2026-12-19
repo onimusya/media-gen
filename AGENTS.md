@@ -150,7 +150,7 @@ node ./skills/media-generation/scripts/media-gen.mjs providers models --provider
 
 ## Music Generation
 
-Use `music generate` with a text prompt and an `.mp3` output path. The command
+Use `music generate` with a text prompt and an `.mp3` output path (Google also accepts `.wav`). The command
 waits for the completed file and returns `outputFile` when `ok` is true.
 
 ```bash
@@ -164,6 +164,28 @@ For ElevenLabs, use `--provider elevenlabs --model music_v2_5` and a duration
 from 3 to 600 seconds. Google sends the duration and instrumental request as
 prompt guidance. ElevenLabs sends them as API parameters. The
 [runnable example](examples/music-generate.sh) covers both providers.
+
+Google also writes WAV when the output path ends in `.wav` (lyria-4: 48 kHz stereo; lyria-3.5: 44.1 kHz).
+ElevenLabs returns MP3 only and rejects `.wav` with `INVALID_INPUT`. The JSON `mimeType`
+is `audio/wav` or `audio/mpeg` to match.
+
+Lyria 4 only: `--reference-audio <file>` sends one purely instrumental `.wav` or `.mp3`
+clip (3 seconds or longer, about 30 seconds is used for style, at most 50 MB). Vocals in the
+clip make Google block the request with `prohibited_content`, which the CLI returns as
+`CONTENT_POLICY_VIOLATION`. Do not retry. Other models return `CAPABILITY_NOT_SUPPORTED`.
+
+`--lyrics <file>` (Google, not with `--instrumental`) appends the file text to the prompt.
+Use `[Verse]`, `[Chorus]`, `[Bridge]` tags or timestamp sections such as `[0:00 - 0:10] Intro: ...`.
+Text returned by the model (lyrics and structure) is saved next to the audio as
+`<output without extension>.lyrics.txt` and returned as `lyricsFile`. Neither file is
+replaced without `--overwrite`.
+
+```bash
+node ./skills/media-generation/scripts/media-gen.mjs music generate \
+  --provider google --model lyria-4 --prompt "Warm folk song" \
+  --reference-audio ./ref.wav --lyrics ./lyrics.txt \
+  --output ./outputs/song.wav --dry-run --json
+```
 
 ## Async Video Jobs
 

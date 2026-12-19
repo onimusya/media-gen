@@ -27,6 +27,8 @@ export interface MediaResult {
   mimeType: string;
   sizeBytes: number;
   durationMs: number;
+  /** Sibling text file with returned lyrics/structure (music generated with --lyrics). */
+  lyricsFile?: string;
   metadata?: Record<string, unknown>;
 }
 
@@ -138,6 +140,10 @@ export interface MusicGenerationInput {
   duration?: number;
   instrumental?: boolean;
   overwrite?: boolean;
+  /** Lyrics/structure text appended to the prompt (Google only). */
+  lyrics?: string;
+  /** Path to an instrumental WAV/MP3 style reference (Google lyria-4 only). */
+  referenceAudio?: string;
 }
 
 export interface VoiceCloneInput {

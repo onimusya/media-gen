@@ -31,7 +31,7 @@ node ./skills/media-generation/scripts/media-gen.mjs <command> [options] --json
 | \`video generate\` | Generate video from text (async) |
 | \`video image-to-video\` | Animate an image into video |
 | \`video extend\` | Extend an existing video |
-| \`music generate\` | Generate an MP3 from a text prompt |
+| \`music generate\` | Generate an MP3 or WAV from a text prompt |
 | \`voice tts\` | Text to speech synthesis |
 | \`voice clone\` | Clone a voice from audio samples |
 | \`voice isolate\` | Isolate voice from background audio |
@@ -82,7 +82,9 @@ Google Nano Banana models (\`--provider google\`): \`gemini-nano-banana-3\` (up 
 node ./skills/media-generation/scripts/media-gen.mjs music generate --provider google --prompt "Gentle orchestral piano" --instrumental --output ./outputs/lyria.mp3 --json
 node ./skills/media-generation/scripts/media-gen.mjs music generate --provider google --model lyria-4 --prompt "Warm lo-fi piano" --instrumental --output ./outputs/lyria4.mp3 --json
 node ./skills/media-generation/scripts/media-gen.mjs music generate --provider elevenlabs --prompt "Bright acoustic bossa nova" --duration 15 --instrumental --output ./outputs/eleven.mp3 --json
+node ./skills/media-generation/scripts/media-gen.mjs music generate --provider google --model lyria-4 --prompt "Warm folk song" --lyrics ./lyrics.txt --reference-audio ./ref.wav --output ./outputs/song.wav --json
 \`\`\`
+Google writes WAV when \`--output\` ends in \`.wav\`; ElevenLabs returns MP3 only. Lyria 4 accepts \`--reference-audio <file.wav|mp3>\`, one purely instrumental clip (3 s or longer, about 30 s is used as style reference); vocals in the clip are blocked as \`prohibited_content\` (\`CONTENT_POLICY_VIOLATION\`, do not retry). \`--lyrics <file>\` appends lyrics and structure to the prompt (use \`[Verse]\`, \`[Chorus]\`, \`[Bridge]\` tags or \`[0:00 - 0:10] Intro: ...\` sections); the returned text is saved to \`<output>.lyrics.txt\` (extension replaced, for example \`song.wav\` gives \`song.lyrics.txt\`) and returned as \`lyricsFile\`.
 
 ### Text to speech (Edge TTS - free)
 

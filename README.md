@@ -199,7 +199,7 @@ media-gen providers models --provider google
 
 ### Generate music
 
-From the repository root, run the [music generation example](examples/music-generate.sh) with either provider.
+From the repository root, run the [music generation example](examples/music-generate.sh) with either provider (`google-lyria4` shows WAV and lyrics).
 Set `GOOGLE_GENERATIVE_AI_API_KEY` for Google or `ELEVENLABS_API_KEY` for ElevenLabs before generating.
 
 ```bash
@@ -218,6 +218,14 @@ and enforces instrumental mode when requested. In live tests, Google returned a
 61.4-second track from a 30-second request, and ElevenLabs returned a 10.03-second
 track from a 10-second request.
 
+Google writes WAV when `--output` ends in `.wav` (lyria-4 48 kHz, lyria-3.5 44.1 kHz); ElevenLabs returns MP3 only and rejects `.wav`.
+Lyria 4 also accepts `--reference-audio <file.wav|mp3>`, one purely instrumental clip (3 seconds or longer, about 30 seconds is used as style). Vocals in the clip are blocked by Google as `prohibited_content` and returned as `CONTENT_POLICY_VIOLATION`. `--lyrics <file>` appends lyrics and structure (`[Verse]`, `[Chorus]`, `[0:00 - 0:10] Intro: ...`) to the prompt, and the returned text is saved to `<output without extension>.lyrics.txt` and returned as `lyricsFile`. Neither file is replaced without `--overwrite`.
+
+```bash
+media-gen music generate --provider google --model lyria-4 --prompt "Warm folk song" \
+  --reference-audio ./ref.wav --lyrics ./lyrics.txt --output ./outputs/song.wav --json
+```
+
 Use `media-gen providers models --capability music-generate --json` to list supported
 music models. Set `MEDIA_GEN_MUSIC_PROVIDER` and optionally `MEDIA_GEN_MUSIC_MODEL`
 for music defaults.
@@ -231,7 +239,7 @@ for music defaults.
 | `video generate` | Generate a video from text |
 | `video image-to-video` | Animate an image into video |
 | `video extend` | Extend an existing video |
-| `music generate` | Generate music from a text prompt |
+| `music generate` | Generate MP3 or WAV music from a text prompt |
 | `voice tts` | Text to speech synthesis |
 | `voice clone` | Clone a voice from samples |
 | `voice isolate` | Isolate voice from background |

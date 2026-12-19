@@ -15,6 +15,18 @@ case "${1:-}" in
       --output ./outputs/lyria-music.mp3 \
       --json "$@"
     ;;
+  google-lyria4)
+    shift
+    # Lyria 4 WAV output with lyrics. Add --reference-audio ./ref.wav (instrumental only) for a style reference.
+    printf "[Verse]\nSoft rain on the window\n[Chorus]\nWe hum along\n" > ./outputs/lyria4-lyrics.txt
+    node ./skills/media-generation/scripts/media-gen.mjs music generate \
+      --provider google \
+      --model lyria-4 \
+      --prompt "A warm 30-second folk song with fingerpicked guitar." \
+      --lyrics ./outputs/lyria4-lyrics.txt \
+      --output ./outputs/lyria4-music.wav \
+      --json "$@"
+    ;;
   elevenlabs)
     shift
     # ElevenLabs receives track length and instrumental mode as API parameters.
@@ -28,7 +40,7 @@ case "${1:-}" in
       --json "$@"
     ;;
   *)
-    echo "Usage: bash examples/music-generate.sh {google|elevenlabs} [--dry-run]" >&2
+    echo "Usage: bash examples/music-generate.sh {google|google-lyria4|elevenlabs} [--dry-run]" >&2
     exit 2
     ;;
 esac

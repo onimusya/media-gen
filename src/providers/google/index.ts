@@ -21,10 +21,11 @@ import type {
 import { MediaGenError } from '../../core/errors.js';
 import { getProviderConfig } from '../../core/config.js';
 import { getLogger } from '../../core/logger.js';
-import { saveMusic, validateMusicInput } from '../../core/music.js';
+import { musicFormat, prohibitedContentError, saveMusic, validateMusicInput } from '../../core/music.js';
 import { writeBuffer, ensureParentDir } from '../../utils/fs.js';
 import { getMimeType } from '../../utils/mime.js';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { extname } from 'node:path';
 
 const DEFAULT_IMAGE_MODEL = 'gemini-nano-banana-2.1';
 // Models that accept the 1:4, 4:1, 1:8 and 8:1 aspect ratios.
@@ -52,7 +53,7 @@ export function buildImageResponseFormat(model: string, size?: string): Record<s
 }
 
 interface InteractionResponse {
-  steps?: Array<{ type: string; content?: Array<{ type: string; data?: string; mime_type?: string }> }>;
+  steps?: Array<{ type: string; content?: Array<{ type: string; data?: string; mime_type?: string; text?: string }> }>;
 }
 
 export class GoogleProvider implements FullProvider {
@@ -115,17 +116,73 @@ export class GoogleProvider implements FullProvider {
   async generateMusic(input: MusicGenerationInput): Promise<MediaResult> {
     validateMusicInput(input, this.id);
     const startTime = Date.now();
+    const model = input.model || this.defaultMusicModel;
+    const wav = musicFormat(input.outputFile) === 'wav';
     const prompt = [
       input.prompt,
       input.duration !== undefined && `Aim for approximately ${input.duration} seconds.`,
       input.instrumental && 'Make this track entirely instrumental, without vocals.',
+      input.referenceAudio && 'Use the attached instrumental audio as a style reference.',
+      input.lyrics !== undefined && `Lyrics and song structure (use as written):\n---\n${input.lyrics.trim()}\n---`,
     ].filter(Boolean).join('\n');
-    const data = await this.interaction({ model: input.model || this.defaultMusicModel, input: prompt }, '2026-05-20');
-    const part = this.getInteractionMedia(data, 'audio');
-    return saveMusic(input, Buffer.from(part.data, 'base64'), this.id, startTime);
+    try {
+      if (input.referenceAudio) {
+        const data = await this.musicWithReference(model, prompt, input.referenceAudio, wav);
+        return saveMusic(input, data.audio, this.id, startTime, data.text);
+      }
+      const data = await this.interaction({
+        model,
+        input: prompt,
+        ...(wav && { response_format: { type: 'audio', mime_type: 'audio/wav' } }),
+      }, '2026-05-20');
+      const part = this.getInteractionMedia(data, 'audio');
+      const text = data.steps?.filter(step => step.type === 'model_output')
+        .flatMap(step => step.content || []).filter(p => p.type === 'text' && p.text).map(p => p.text).join('\n');
+      return saveMusic(input, Buffer.from(part.data, 'base64'), this.id, startTime, text);
+    } catch (error) {
+      if (error instanceof MediaGenError && error.code === 'API_ERROR' && /prohibited[_ ]content/i.test(error.message)) {
+        throw prohibitedContentError(this.id, !!input.referenceAudio);
+      }
+      throw error;
+    }
   }
-
-  private async interaction(body: Record<string, unknown>, apiRevision?: string): Promise<InteractionResponse> {
+  /** generateContent request with one inline_data audio reference (Lyria 4). */
+  private async musicWithReference(model: string, prompt: string, referenceAudio: string, wav: boolean): Promise<{ audio: Buffer; text: string }> {
+    const mime = extname(referenceAudio).toLowerCase() === '.wav' ? 'audio/wav' : 'audio/mpeg';
+    const response = await fetch(`${this.getBaseUrl()}/models/${model}:generateContent`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify({
+        contents: [{ parts: [
+          { text: prompt },
+          { inline_data: { mime_type: mime, data: readFileSync(referenceAudio).toString('base64') } },
+        ] }],
+        ...(wav && { generationConfig: { responseFormat: { audio: { mimeType: 'AUDIO_WAV' } } } }),
+      }),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({})) as { error?: { message?: string; status?: string } };
+      throw new MediaGenError('API_ERROR', [err.error?.status, err.error?.message].filter(Boolean).join(': ') || `HTTP ${response.status}`, { provider: 'google' });
+    }
+    const body = await response.json() as {
+      promptFeedback?: { blockReason?: string };
+      candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string; inlineData?: { data?: string } }> } }>;
+    };
+    if (/prohibited[_ ]content/i.test(body.promptFeedback?.blockReason || '') || /prohibited[_ ]content/i.test(body.candidates?.[0]?.finishReason || '')) {
+      throw prohibitedContentError(this.id, true);
+    }
+    // Do not assume lyrics come first: scan every part.
+    const parts = body.candidates?.[0]?.content?.parts || [];
+    const audioParts = parts.filter(part => part.inlineData?.data);
+    const last = audioParts[audioParts.length - 1];
+    if (!last?.inlineData?.data) {
+      throw new MediaGenError('API_ERROR', 'No audio data in generateContent response', { provider: 'google' });
+    }
+    return {
+      audio: Buffer.from(last.inlineData.data, 'base64'),
+      text: parts.map(part => part.text).filter(Boolean).join('\n'),
+    };
+  }  private async interaction(body: Record<string, unknown>, apiRevision?: string): Promise<InteractionResponse> {
     const response = await fetch(`${this.getBaseUrl()}/interactions`, {
       method: 'POST',
       headers: { ...this.getHeaders(), ...(apiRevision && { 'Api-Revision': apiRevision }) },

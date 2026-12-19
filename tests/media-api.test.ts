@@ -124,8 +124,100 @@ describe('Current media REST contracts', () => {
     const base = { model: 'lyria-4', prompt: 'Quiet piano', outputFile: join(dir, 'bad.mp3') };
     await expect(provider.generateMusic({ ...base, prompt: ' ' })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
     await expect(provider.generateMusic({ ...base, duration: 0 })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
-    await expect(provider.generateMusic({ ...base, outputFile: join(dir, 'bad.wav') })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    await expect(provider.generateMusic({ ...base, outputFile: join(dir, 'bad.ogg') })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+  describe('Lyria 4 WAV, reference audio and lyrics', () => {
+    const wav = Buffer.concat([Buffer.from('RIFF'), Buffer.from([4, 0, 0, 0]), Buffer.from('WAVE')]);
+    const music = (extra: Record<string, unknown> = {}) => ({ model: 'lyria-4', prompt: 'Quiet piano', outputFile: join(dir, 'song.wav'), ...extra });
+    const candidates = (parts: unknown[]) => ({ candidates: [{ content: { parts } }] });
+
+    it('requests WAV through Interactions response_format and reports audio/wav', async () => {
+      fetchMock.mockResolvedValue(json(interaction('audio', wav, 'audio/wav')));
+      const result = await new GoogleProvider().generateMusic(music());
+      expect(request()).toEqual({ model: 'lyria-4', input: 'Quiet piano', response_format: { type: 'audio', mime_type: 'audio/wav' }, store: false });
+      expect(result).toMatchObject({ mimeType: 'audio/wav', outputFile: join(dir, 'song.wav'), sizeBytes: wav.length });
+      expect(readFileSync(join(dir, 'song.wav'))).toEqual(wav);
+    });
+
+    it('omits response_format for MP3 and rejects MP3 bytes saved as .wav', async () => {
+      fetchMock.mockImplementation(async () => json(interaction('audio', mp3, 'audio/mpeg')));
+      await expect(new GoogleProvider().generateMusic(music())).rejects.toMatchObject({ code: 'API_ERROR' });
+      fetchMock.mockClear();
+      await new GoogleProvider().generateMusic(music({ outputFile: join(dir, 'song.mp3') }));
+      expect(request().response_format).toBeUndefined();
+    });
+
+    it('rejects WAV output for ElevenLabs before calling the API', async () => {
+      await expect(new ElevenLabsProvider().generateMusic({ model: 'music_v2_5', prompt: 'x', outputFile: join(dir, 'a.wav') }))
+        .rejects.toMatchObject({ code: 'INVALID_INPUT' });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('sends the reference clip as inline_data via generateContent with AUDIO_WAV', async () => {
+      const reference = join(dir, 'ref.wav'); writeFileSync(reference, wav);
+      fetchMock.mockResolvedValue(json(candidates([{ text: '[Verse] la' }, { inlineData: { mimeType: 'audio/wav', data: wav.toString('base64') } }])));
+      const result = await new GoogleProvider().generateMusic(music({ referenceAudio: reference }));
+      expect(fetchMock.mock.calls[0][0]).toBe('https://generativelanguage.googleapis.com/v1beta/models/lyria-4:generateContent');
+      expect(request()).toEqual({
+        contents: [{ parts: [
+          { text: 'Quiet piano\nUse the attached instrumental audio as a style reference.' },
+          { inline_data: { mime_type: 'audio/wav', data: wav.toString('base64') } },
+        ] }],
+        generationConfig: { responseFormat: { audio: { mimeType: 'AUDIO_WAV' } } },
+      });
+      expect(result).toMatchObject({ mimeType: 'audio/wav' });
+    });
+
+    it('appends delimited lyrics and saves returned text next to the output, audio part last or first', async () => {
+      fetchMock.mockResolvedValue(json({ steps: [
+        ...interaction('audio', wav, 'audio/wav').steps,
+        { type: 'model_output', content: [{ type: 'text', text: '[Verse]\nHello' }] },
+      ] }));
+      const result = await new GoogleProvider().generateMusic(music({ lyrics: '[Verse]\nHello\n' }));
+      expect(request().input).toBe('Quiet piano\nLyrics and song structure (use as written):\n---\n[Verse]\nHello\n---');
+      expect(result.lyricsFile).toBe(join(dir, 'song.lyrics.txt'));
+      expect(readFileSync(result.lyricsFile!, 'utf-8')).toBe('[Verse]\nHello\n');
+    });
+
+    it('does not overwrite an existing lyrics file without overwrite', async () => {
+      writeFileSync(join(dir, 'song.lyrics.txt'), 'old');
+      fetchMock.mockResolvedValue(json({ steps: [
+        { type: 'model_output', content: [{ type: 'text', text: 'new' }] },
+        ...interaction('audio', wav, 'audio/wav').steps,
+      ] }));
+      await expect(new GoogleProvider().generateMusic(music({ lyrics: 'la' }))).rejects.toMatchObject({ code: 'FILE_ALREADY_EXISTS' });
+      expect(readFileSync(join(dir, 'song.lyrics.txt'), 'utf-8')).toBe('old');
+      expect(() => readFileSync(join(dir, 'song.wav'))).toThrow();
+    });
+
+    it('validates reference audio and lyrics before calling the API', async () => {
+      const google = new GoogleProvider();
+      const ref = join(dir, 'ref.mp3'); writeFileSync(ref, mp3);
+      await expect(google.generateMusic(music({ model: 'lyria-3.5', referenceAudio: ref }))).rejects.toMatchObject({ code: 'CAPABILITY_NOT_SUPPORTED' });
+      await expect(google.generateMusic(music({ referenceAudio: join(dir, 'missing.wav') }))).rejects.toMatchObject({ code: 'FILE_NOT_FOUND' });
+      const txt = join(dir, 'ref.txt'); writeFileSync(txt, 'x');
+      await expect(google.generateMusic(music({ referenceAudio: txt }))).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+      const empty = join(dir, 'empty.wav'); writeFileSync(empty, '');
+      await expect(google.generateMusic(music({ referenceAudio: empty }))).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+      await expect(google.generateMusic(music({ lyrics: '  ' }))).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+      await expect(google.generateMusic(music({ lyrics: 'la', instrumental: true }))).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+      await expect(new ElevenLabsProvider().generateMusic({ model: 'music_v2_5', prompt: 'x', outputFile: join(dir, 'a.mp3'), lyrics: 'la' }))
+        .rejects.toMatchObject({ code: 'CAPABILITY_NOT_SUPPORTED' });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('maps prohibited_content to CONTENT_POLICY_VIOLATION without retrying', async () => {
+      const reference = join(dir, 'ref.wav'); writeFileSync(reference, wav);
+      fetchMock.mockResolvedValue(json({ error: { status: 'INVALID_ARGUMENT', message: 'Request blocked: prohibited_content' } }, 400));
+      await expect(new GoogleProvider().generateMusic(music({ referenceAudio: reference })))
+        .rejects.toMatchObject({ code: 'CONTENT_POLICY_VIOLATION', message: expect.stringContaining('vocals') });
+      fetchMock.mockClear();
+      fetchMock.mockResolvedValue(json({ promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } }));
+      await expect(new GoogleProvider().generateMusic(music({ referenceAudio: reference })))
+        .rejects.toMatchObject({ code: 'CONTENT_POLICY_VIOLATION' });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
   });
   it('composes Eleven Music v2.5 with milliseconds and saves the binary MP3 response', async () => {
     const outputFile = join(dir, 'eleven.mp3');

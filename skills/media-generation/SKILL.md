@@ -25,7 +25,7 @@ node ${CLAUDE_SKILL_DIR}/scripts/media-gen.mjs <command> [options] --json
 | `video generate` | Generate video from text (async) |
 | `video image-to-video` | Animate an image into video |
 | `video extend` | Extend an existing video |
-| `music generate` | Generate an MP3 from a text prompt |
+| `music generate` | Generate an MP3 or WAV from a text prompt |
 | `voice tts` | Text to speech synthesis |
 | `voice clone` | Clone a voice from audio samples |
 | `voice isolate` | Isolate voice from background audio |
@@ -97,7 +97,11 @@ node ${CLAUDE_SKILL_DIR}/scripts/media-gen.mjs music generate --provider elevenl
 ```
 
 Google defaults to `lyria-3.5`; use `--model lyria-4` for Lyria 4 (paid tier, roughly 45 s to 5 min). Both treat length and instrumental options as prompt guidance.
-ElevenLabs defaults to `music_v2_5` and accepts 3 to 600 seconds.
+ElevenLabs defaults to `music_v2_5` and accepts 3 to 600 seconds. ElevenLabs returns MP3 only.
+Google also writes WAV when `--output` ends in `.wav` (lyria-4: 48 kHz stereo, lyria-3.5: 44.1 kHz). Lyria 4 accepts `--reference-audio <file.wav|mp3>`, one purely instrumental clip (3 s or longer, about 30 s is used as style reference); vocals in the clip are blocked as `prohibited_content` (`CONTENT_POLICY_VIOLATION`, do not retry). `--lyrics <file>` appends lyrics and structure to the prompt (use `[Verse]`, `[Chorus]`, `[Bridge]` tags or `[0:00 - 0:10] Intro: ...` sections); the returned text is saved to `<output>.lyrics.txt` (extension replaced, for example `song.wav` gives `song.lyrics.txt`) and returned as `lyricsFile`. Existing files are never replaced without `--overwrite`.
+```bash
+node ${CLAUDE_SKILL_DIR}/scripts/media-gen.mjs music generate --provider google --model lyria-4 --prompt "Warm folk song" --lyrics ./lyrics.txt --reference-audio ./ref.wav --output ./outputs/song.wav --json
+```
 
 ### Text to speech (Edge TTS - free, no API key)
 
