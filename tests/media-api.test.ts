@@ -97,6 +97,36 @@ describe('Current media REST contracts', () => {
     expect(readFileSync(outputFile)).toEqual(mp3);
   });
 
+  it('registers Lyria 4 for Google music while keeping Lyria 3.5 the default', () => {
+    expect(catalog.google.capabilities['music-generate']).toEqual(['lyria-4', 'lyria-3.5']);
+    expect(new GoogleProvider().defaultMusicModel).toBe('lyria-3.5');
+  });
+  it('builds a Lyria 4 Interactions request with prompt guidance for duration and instrumental', async () => {
+    const outputFile = join(dir, 'lyria4.mp3');
+    fetchMock.mockResolvedValue(json({ steps: [
+      { type: 'model_output', content: [{ type: 'text', text: 'Song structure' }] },
+      ...interaction('audio', mp3, 'audio/mpeg').steps,
+    ] }));
+    const result = await new GoogleProvider().generateMusic({
+      model: 'lyria-4', prompt: 'Quiet piano', duration: 10, instrumental: true, outputFile,
+    });
+    expect(fetchMock.mock.calls[0][0]).toBe('https://generativelanguage.googleapis.com/v1beta/interactions');
+    expect(fetchMock.mock.calls[0][1].headers['Api-Revision']).toBe('2026-05-20');
+    expect(request()).toEqual({
+      model: 'lyria-4',
+      input: 'Quiet piano\nAim for approximately 10 seconds.\nMake this track entirely instrumental, without vocals.',
+      store: false,
+    });
+    expect(result).toMatchObject({ mimeType: 'audio/mpeg', outputFile, sizeBytes: mp3.length });
+  });
+  it('rejects invalid Google music parameters before calling the API', async () => {
+    const provider = new GoogleProvider();
+    const base = { model: 'lyria-4', prompt: 'Quiet piano', outputFile: join(dir, 'bad.mp3') };
+    await expect(provider.generateMusic({ ...base, prompt: ' ' })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    await expect(provider.generateMusic({ ...base, duration: 0 })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    await expect(provider.generateMusic({ ...base, outputFile: join(dir, 'bad.wav') })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
   it('composes Eleven Music v2.5 with milliseconds and saves the binary MP3 response', async () => {
     const outputFile = join(dir, 'eleven.mp3');
     fetchMock.mockResolvedValue(new Response(mp3));

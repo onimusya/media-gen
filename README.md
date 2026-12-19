@@ -212,7 +212,7 @@ and ElevenLabs writes to `outputs/elevenlabs-music.mp3`. Both commands return JS
 when the MP3 is ready. To use your own prompt and path, call `media-gen music generate`
 with `--provider`, `--prompt`, and `--output`.
 
-Google defaults to `lyria-3.5` and uses `--duration` and `--instrumental` as prompt
+Google defaults to `lyria-3.5`; pass `--model lyria-4` for Lyria 4 (paid tier, about 45 seconds to 5 minutes per track, no image input). Both use `--duration` and `--instrumental` as prompt
 guidance. ElevenLabs defaults to `music_v2_5`, accepts durations from 3 to 600 seconds,
 and enforces instrumental mode when requested. In live tests, Google returned a
 61.4-second track from a 30-second request, and ElevenLabs returned a 10.03-second
@@ -313,7 +313,7 @@ Documentation: [Images](https://developers.openai.com/api/docs/guides/image-gene
 | --- | --- |
 | Image generation / Image editing | `gemini-nano-banana-2.1` (default), `gemini-nano-banana-3`, `gemini-3.1-flash-lite-image`, `gemini-3-pro-image`, `gemini-3.1-flash-image` (deprecated), `gemini-2.5-flash-image` (legacy) |
 | Text-to-video / Image-to-video | `gemini-omni-1.2-flash` |
-| Music generation | `lyria-3.5` |
+| Music generation | `lyria-4`, `lyria-3.5` |
 | Text-to-speech | `gemini-3.8-flash-tts`, `gemini-3.1-flash-tts-preview`, `gemini-2.5-flash-preview-tts`, `gemini-2.5-pro-preview-tts` |
 
 Omni returns the completed video synchronously. Use `.wav` output for Google

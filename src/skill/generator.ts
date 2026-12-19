@@ -80,6 +80,7 @@ Google Nano Banana models (\`--provider google\`): \`gemini-nano-banana-3\` (up 
 
 \`\`\`bash
 node ./skills/media-generation/scripts/media-gen.mjs music generate --provider google --prompt "Gentle orchestral piano" --instrumental --output ./outputs/lyria.mp3 --json
+node ./skills/media-generation/scripts/media-gen.mjs music generate --provider google --model lyria-4 --prompt "Warm lo-fi piano" --instrumental --output ./outputs/lyria4.mp3 --json
 node ./skills/media-generation/scripts/media-gen.mjs music generate --provider elevenlabs --prompt "Bright acoustic bossa nova" --duration 15 --instrumental --output ./outputs/eleven.mp3 --json
 \`\`\`
 

@@ -159,6 +159,7 @@ node ./skills/media-generation/scripts/media-gen.mjs music generate \
   --duration 30 --instrumental --output ./outputs/piano.mp3 --dry-run --json
 ```
 
+Google also offers `--model lyria-4` (paid tier, roughly 45 seconds to 5 minutes). It has no duration parameter, so `--duration` stays prompt guidance.
 For ElevenLabs, use `--provider elevenlabs --model music_v2_5` and a duration
 from 3 to 600 seconds. Google sends the duration and instrumental request as
 prompt guidance. ElevenLabs sends them as API parameters. The
