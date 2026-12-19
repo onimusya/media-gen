@@ -1,5 +1,18 @@
 # Release Notes
 
+## v1.7.2 (2026-12-10)
+
+### Music generation
+
+- Add the Google `lyria-4` music model (paid tier, roughly 45 seconds to 5 minutes, no duration parameter).
+- Write WAV output when the `music generate` output path ends in `.wav` (Google only; ElevenLabs returns MP3 and rejects `.wav`).
+- Add `--reference-audio <file>` for `lyria-4`: one instrumental `.wav` or `.mp3` clip of 3 seconds or longer.
+- Add `--lyrics <file>` for Google, and save text returned by the model next to the audio as `<output>.lyrics.txt`.
+
+### Packaging
+
+- The Google Nano Banana models and the OpenAI model re-verification from v1.7.1 were not published to npm separately. They are included in this npm release, which goes from 1.7.0 to 1.7.2.
+
 ## v1.7.1 (2026-12-09)
 
 ### Models and capabilities
